@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { EnvelopeMetrics, Settings } from '../../types';
 import { formatINR, parseAmountInput } from '../../utils/currency';
-import { isConfiguredUpiId, ParsedUpiQr } from '../../utils/upi';
+import { buildQrUpiUrl, isConfiguredUpiId, ParsedUpiQr } from '../../utils/upi';
 import { ModalSheet } from '../ui/ModalSheet';
 
 interface SpendSheetProps {
@@ -25,6 +25,7 @@ interface SpendSheetProps {
     note?: string;
     upiId: string;
     payeeName: string;
+    paymentUrl?: string;
   }) => void;
   onRecordManual: (payload: { amount: number; note?: string }) => void;
   onSaveDefaultUpi?: (upiId: string, payeeName: string) => void;
@@ -46,6 +47,7 @@ export function SpendSheet({
   const [upiId, setUpiId] = useState(settings.defaultUpiId);
   const [payeeName, setPayeeName] = useState(settings.defaultPayeeName);
   const [isFromQr, setIsFromQr] = useState(false);
+  const [qrPayment, setQrPayment] = useState<ParsedUpiQr | null>(null);
   const [showUpiEditor, setShowUpiEditor] = useState(false);
   const [upiError, setUpiError] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -70,6 +72,7 @@ export function SpendSheet({
       setUpiId(settings.defaultUpiId);
       setPayeeName(settings.defaultPayeeName);
       setIsFromQr(false);
+      setQrPayment(null);
       setShowUpiEditor(false);
       setUpiError('');
 
@@ -92,12 +95,11 @@ export function SpendSheet({
     setUpiId(data.upiId);
     setPayeeName(data.payeeName);
     setIsFromQr(true);
+    setQrPayment(data);
     setUpiError('');
     setShowUpiEditor(false);
 
-    if (data.amount !== undefined && data.amount > 0) {
-      setAmountText(String(data.amount));
-    }
+    setAmountText(data.amount !== undefined ? String(data.amount) : '');
     if (data.note) {
       setNote(data.note);
     } else if (data.payeeName && data.payeeName !== 'Merchant') {
@@ -113,6 +115,7 @@ export function SpendSheet({
   const isInvalidAmount = hasInput && (!Number.isFinite(parsedAmount) || parsedAmount <= 0);
   const isOverBudget = Number.isFinite(parsedAmount) && parsedAmount > remaining;
   const canProceedAmount = Number.isFinite(parsedAmount) && parsedAmount > 0 && !isOverBudget;
+  const fixedQrAmount = qrPayment?.amount !== undefined;
 
   const quickChips = [100, 250, 500].filter((n) => n < remaining);
 
@@ -133,6 +136,13 @@ export function SpendSheet({
     }
 
     setUpiError('');
+    const paymentUrl = qrPayment?.paymentUri
+      ? buildQrUpiUrl(qrPayment.paymentUri, parsedAmount)
+      : undefined;
+    if (paymentUrl === null) {
+      setUpiError('This QR cannot be opened with this amount. Scan it directly in your UPI app.');
+      return;
+    }
     // Don't overwrite the user's saved default UPI ID with a one-off merchant QR scan
     if (
       !isFromQr &&
@@ -147,6 +157,7 @@ export function SpendSheet({
       note: note.trim() || undefined,
       upiId: cleanUpi,
       payeeName: payeeName.trim() || 'Merchant',
+      paymentUrl,
     });
     onClose();
   };
@@ -199,6 +210,7 @@ export function SpendSheet({
               step="any"
               min="0"
               value={amountText}
+              readOnly={fixedQrAmount}
               onChange={(e) => setAmountText(e.target.value)}
               placeholder="0"
               aria-label="Amount in Indian Rupees"
@@ -207,7 +219,7 @@ export function SpendSheet({
           </div>
 
           {/* Quick amount chips */}
-          <div className="mt-4 flex flex-wrap gap-2">
+          {!fixedQrAmount && <div className="mt-4 flex flex-wrap gap-2">
             {quickChips.map((chip) => (
               <button
                 key={chip}
@@ -227,7 +239,8 @@ export function SpendSheet({
                 All {formatINR(remaining)}
               </button>
             )}
-          </div>
+          </div>}
+          {fixedQrAmount && <p className="mt-2 text-xs text-[var(--text-secondary)]">Amount provided by the merchant QR.</p>}
         </div>
 
         {/* Strict validation feedback */}
@@ -338,9 +351,11 @@ export function SpendSheet({
                   id="spend-upi-id"
                   type="text"
                   value={upiId}
+                  readOnly={Boolean(qrPayment?.paymentUri)}
                   onChange={(e) => {
                     setUpiId(e.target.value);
                     setIsFromQr(false);
+                    setQrPayment(null);
                     if (upiError) setUpiError('');
                   }}
                   placeholder="name@bank"
@@ -358,22 +373,41 @@ export function SpendSheet({
                   id="spend-payee-name"
                   type="text"
                   value={payeeName}
+                  readOnly={Boolean(qrPayment?.paymentUri)}
                   onChange={(e) => {
                     setPayeeName(e.target.value);
-                    setIsFromQr(false);
                   }}
                   placeholder="Merchant"
                   className="h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm font-medium text-[var(--text-primary)] focus:border-pocket-500 focus:outline-none"
                 />
               </div>
-              {upiError && (
-                <p className="text-xs font-semibold text-rose-600 dark:text-rose-400" role="alert">
-                  {upiError}
-                </p>
+              {qrPayment?.paymentUri && (
+                <div className="space-y-1.5 text-xs text-[var(--text-secondary)]">
+                  <p>Merchant details come from the scanned QR.</p>
+                  <button
+                    type="button"
+                    className="font-semibold text-pocket-600 dark:text-pocket-400"
+                    onClick={() => {
+                      setQrPayment(null);
+                      setIsFromQr(false);
+                      setUpiId('');
+                      setPayeeName('');
+                      setUpiError('');
+                    }}
+                  >
+                    Enter a different recipient
+                  </button>
+                </div>
               )}
             </div>
           )}
         </div>
+
+        {upiError && (
+          <p className="text-xs font-semibold text-rose-600 dark:text-rose-400" role="alert">
+            {upiError}
+          </p>
+        )}
 
         {/* Actions */}
         <div className="space-y-2.5 pt-1">

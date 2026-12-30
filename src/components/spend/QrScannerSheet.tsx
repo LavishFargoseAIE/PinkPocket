@@ -76,7 +76,10 @@ export function QrScannerSheet({ open, onClose, onScanned }: QrScannerSheetProps
         } catch {
           // Ignore if unsupported
         }
-        onScanned(parsed);
+        onScanned({
+          ...parsed,
+          ...(/^upi:\/\/pay\?/i.test(rawText.trim()) ? { paymentUri: rawText.trim() } : {}),
+        });
         return true;
       }
 

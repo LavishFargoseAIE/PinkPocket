@@ -33,6 +33,7 @@ export interface StartPaymentInput {
   note?: string;
   upiId?: string;
   payeeName?: string;
+  paymentUrl?: string;
 }
 
 export function useAppStore() {
@@ -317,10 +318,10 @@ export function useAppStore() {
   );
 
   const launchUpiPayment = useCallback(
-    ({ envelope, amount, note, upiId, payeeName }: StartPaymentInput): PendingPayment => {
+    ({ envelope, amount, note, upiId, payeeName, paymentUrl }: StartPaymentInput): PendingPayment => {
       const targetUpiId = (upiId ?? state.settings.defaultUpiId).trim();
       const targetPayeeName = (payeeName ?? state.settings.defaultPayeeName).trim() || 'Merchant';
-      const upiUrl = buildUpiUrl({
+      const upiUrl = paymentUrl ?? buildUpiUrl({
         payeeUpiId: targetUpiId,
         payeeName: targetPayeeName,
         amount,

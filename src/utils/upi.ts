@@ -25,14 +25,7 @@ export interface ParsedUpiQr {
   payeeName: string;
   amount?: number;
   note?: string;
-}
-
-function safeDecodeParam(value: string): string {
-  try {
-    return decodeURIComponent(value.replace(/\+/g, '%20')).trim();
-  } catch {
-    return value.replace(/\+/g, ' ').trim();
-  }
+  paymentUri?: string;
 }
 
 /**
@@ -55,7 +48,7 @@ export function parseUpiQr(rawText: string): ParsedUpiQr | null {
   }
 
   // Handle standard upi://pay?... QR payloads (case-insensitive scheme/host)
-  if (!/^upi:\/\/pay\b/i.test(trimmed)) {
+  if (!/^upi:\/\/pay\?/i.test(trimmed) || /[\u0000-\u001f\u007f]/.test(trimmed) || trimmed.includes('#')) {
     return null;
   }
 
@@ -64,19 +57,15 @@ export function parseUpiQr(rawText: string): ParsedUpiQr | null {
 
   const queryString = trimmed.slice(queryIndex + 1).split('#')[0];
   const pairs = new Map<string, string>();
-  for (const segment of queryString.split('&')) {
-    if (!segment) continue;
-    const eqIdx = segment.indexOf('=');
-    if (eqIdx === -1) continue;
-    const key = segment.slice(0, eqIdx).trim().toLowerCase();
-    const val = safeDecodeParam(segment.slice(eqIdx + 1));
-    if (key && val) {
-      pairs.set(key, val);
-    }
+  for (const [rawKey, rawValue] of new URLSearchParams(queryString)) {
+    const key = rawKey.toLowerCase();
+    if (!key || pairs.has(key)) return null;
+    pairs.set(key, rawValue.trim());
   }
 
   const upiId = pairs.get('pa') ?? '';
   if (!isValidUpiId(upiId)) return null;
+  if (pairs.has('cu') && pairs.get('cu')?.toUpperCase() !== 'INR') return null;
 
   const rawPn = pairs.get('pn');
   const fallbackName = upiId.split('@')[0].replace(/[._-]+/g, ' ').trim();
@@ -87,10 +76,10 @@ export function parseUpiQr(rawText: string): ParsedUpiQr | null {
   const rawAm = pairs.get('am');
   let amount: number | undefined;
   if (rawAm) {
-    const num = Number(rawAm.replace(/[,₹\s]/g, ''));
-    if (Number.isFinite(num) && num > 0) {
-      amount = Math.round(num * 100) / 100;
-    }
+    if (!/^\d+(\.\d{1,2})?$/.test(rawAm)) return null;
+    const num = Number(rawAm);
+    if (!Number.isFinite(num) || num <= 0) return null;
+    amount = num;
   }
 
   const note = pairs.get('tn')?.slice(0, 80) || undefined;
@@ -101,6 +90,25 @@ export function parseUpiQr(rawText: string): ParsedUpiQr | null {
     ...(amount !== undefined ? { amount } : {}),
     ...(note ? { note } : {}),
   };
+}
+
+/** Keep merchant parameters and signatures from the scanned QR intact. */
+export function buildQrUpiUrl(paymentUri: string, amount: number): string | null {
+  const parsed = parseUpiQr(paymentUri);
+  const original = paymentUri.trim();
+  if (!parsed || !/^upi:\/\/pay\?/i.test(original) || !Number.isFinite(amount) || amount <= 0) return null;
+  if (parsed.amount !== undefined) {
+    return formatUpiAmount(parsed.amount) === formatUpiAmount(amount) ? original : null;
+  }
+  const query = new URLSearchParams(original.slice(original.indexOf('?') + 1));
+  // A signature may cover the amount, so signed requests must be used as supplied.
+  if ([...query.keys()].some((key) => key.toLowerCase() === 'sign')) return null;
+  const base = original.slice(0, original.indexOf('?') + 1);
+  const parts = original.slice(base.length).split('&').filter((part) => {
+    const key = new URLSearchParams(part).keys().next().value?.toLowerCase();
+    return part && key !== 'am' && key !== 'cu';
+  });
+  return `${base}${parts.join('&')}&am=${formatUpiAmount(amount)}&cu=INR`;
 }
 
 /**

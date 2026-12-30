@@ -207,7 +207,7 @@ export function App() {
         onSaveDefaultUpi={(upiId, payeeName) =>
           store.updateSettings({ defaultUpiId: upiId, defaultPayeeName: payeeName })
         }
-        onLaunchUpi={({ amount, note, upiId, payeeName }) => {
+        onLaunchUpi={({ amount, note, upiId, payeeName, paymentUrl }) => {
           if (!spendMetrics) return;
           store.launchUpiPayment({
             envelope: spendMetrics.envelope,
@@ -215,6 +215,7 @@ export function App() {
             note,
             upiId,
             payeeName,
+            paymentUrl,
           });
         }}
         onRecordManual={({ amount, note }) => {

@@ -20,6 +20,7 @@ interface SpendSheetProps {
   scannedQr?: { data: ParsedUpiQr; id: number } | null;
   onClose: () => void;
   onOpenScanner: () => void;
+  onPayDirectly: (payload: { amount: number; note?: string }) => void;
   onLaunchUpi: (payload: {
     amount: number;
     note?: string;
@@ -38,6 +39,7 @@ export function SpendSheet({
   scannedQr,
   onClose,
   onOpenScanner,
+  onPayDirectly,
   onLaunchUpi,
   onRecordManual,
   onSaveDefaultUpi,
@@ -168,6 +170,12 @@ export function SpendSheet({
       amount: parsedAmount,
       note: note.trim() || undefined,
     });
+    onClose();
+  };
+
+  const handlePayDirectly = () => {
+    if (!canProceedAmount) return;
+    onPayDirectly({ amount: parsedAmount, note: note.trim() || undefined });
     onClose();
   };
 
@@ -412,16 +420,27 @@ export function SpendSheet({
         {/* Actions */}
         <div className="space-y-2.5 pt-1">
           <button
+            type="button"
+            disabled={!canProceedAmount}
+            onClick={handlePayDirectly}
+            className="flex h-13 w-full items-center justify-center gap-2 rounded-2xl bg-pocket-500 px-5 text-[15px] font-bold text-white shadow-sm transition-all hover:bg-pocket-600 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Pay directly in UPI app
+          </button>
+          <p className="text-center text-xs text-[var(--text-secondary)]">
+            Open Google Pay or another UPI app and scan the merchant QR there. Return here to confirm.
+          </p>
+          <button
             type="submit"
             disabled={!canProceedAmount}
             className={`flex h-13 w-full items-center justify-center gap-2 rounded-2xl px-5 text-[15px] font-bold transition-all ${
               canProceedAmount
-                ? 'bg-pocket-500 text-white shadow-sm hover:bg-pocket-600 active:scale-[0.985]'
+                ? 'border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-muted)]'
                 : 'cursor-not-allowed bg-[var(--bg-surface-muted)] text-[var(--text-muted)]'
             }`}
           >
             <span>
-              {canProceedAmount ? `Pay ${formatINR(parsedAmount, true)} with UPI` : 'Pay with UPI'}
+              Open UPI payment link
             </span>
             <ExternalLink className="h-4 w-4" />
           </button>

@@ -15,6 +15,89 @@ export interface UpiPaymentParams {
   note?: string;
 }
 
+export interface ParsedUpiQr {
+  upiId: string;
+  payeeName: string;
+  amount?: number;
+  note?: string;
+}
+
+function safeDecodeParam(value: string): string {
+  try {
+    return decodeURIComponent(value.replace(/\+/g, '%20')).trim();
+  } catch {
+    return value.replace(/\+/g, ' ').trim();
+  }
+}
+
+/**
+ * Parses a scanned UPI QR code payload (`upi://pay?pa=...&pn=...&am=...&tn=...&cu=INR`)
+ * or a plain UPI ID (`name@bank`). Returns null if the QR is not a valid UPI payment code.
+ */
+export function parseUpiQr(rawText: string): ParsedUpiQr | null {
+  const trimmed = rawText.trim();
+  if (!trimmed) return null;
+
+  // Handle plain UPI ID strings directly
+  if (isValidUpiId(trimmed)) {
+    const fallbackName = trimmed.split('@')[0].replace(/[._-]+/g, ' ').trim();
+    return {
+      upiId: trimmed,
+      payeeName: fallbackName
+        ? fallbackName.replace(/\b\w/g, (c) => c.toUpperCase())
+        : 'Merchant',
+    };
+  }
+
+  // Handle standard upi://pay?... QR payloads (case-insensitive scheme/host)
+  if (!/^upi:\/\/pay\b/i.test(trimmed)) {
+    return null;
+  }
+
+  const queryIndex = trimmed.indexOf('?');
+  if (queryIndex === -1) return null;
+
+  const queryString = trimmed.slice(queryIndex + 1).split('#')[0];
+  const pairs = new Map<string, string>();
+  for (const segment of queryString.split('&')) {
+    if (!segment) continue;
+    const eqIdx = segment.indexOf('=');
+    if (eqIdx === -1) continue;
+    const key = segment.slice(0, eqIdx).trim().toLowerCase();
+    const val = safeDecodeParam(segment.slice(eqIdx + 1));
+    if (key && val) {
+      pairs.set(key, val);
+    }
+  }
+
+  const upiId = pairs.get('pa') ?? '';
+  if (!isValidUpiId(upiId)) return null;
+
+  const rawPn = pairs.get('pn');
+  const fallbackName = upiId.split('@')[0].replace(/[._-]+/g, ' ').trim();
+  const payeeName =
+    rawPn ||
+    (fallbackName ? fallbackName.replace(/\b\w/g, (c) => c.toUpperCase()) : 'Merchant');
+
+  const rawAm = pairs.get('am');
+  let amount: number | undefined;
+  if (rawAm) {
+    const num = Number(rawAm.replace(/[,₹\s]/g, ''));
+    if (Number.isFinite(num) && num > 0) {
+      amount = Math.round(num * 100) / 100;
+    }
+  }
+
+  const note = pairs.get('tn')?.slice(0, 80) || undefined;
+
+  return {
+    upiId,
+    payeeName,
+    ...(amount !== undefined ? { amount } : {}),
+    ...(note ? { note } : {}),
+  };
+}
+
 /**
  * Constructs a standard UPI deep-link intent URL:
  * upi://pay?pa=...&pn=...&am=...&cu=INR

@@ -7,7 +7,7 @@ import {
 } from '../utils/budget';
 import { formatINR, formatUpiAmount, parseAmountInput } from '../utils/currency';
 import { getDaysLeftInWeek, getLocalWeekStart, getWeekId } from '../utils/dates';
-import { buildUpiUrl, isValidUpiId } from '../utils/upi';
+import { buildUpiUrl, isValidUpiId, parseUpiQr } from '../utils/upi';
 import { loadAppState, saveAppState } from '../storage/storageService';
 import { Envelope, Transaction } from '../types';
 
@@ -207,6 +207,30 @@ describe('UPI deep link builder and validator', () => {
       note: 'Latte & toast',
     });
     expect(url).toBe('upi://pay?pa=merchant@upi&pn=Cafe%20Coffee&am=350&cu=INR&tn=Latte%20%26%20toast');
+  });
+
+  it('parses merchant UPI QR codes and plain UPI IDs safely', () => {
+    expect(
+      parseUpiQr('upi://pay?pa=cafe.day@okaxis&pn=Cafe+Coffee+Day&am=245.50&cu=INR&tn=Latte')
+    ).toEqual({
+      upiId: 'cafe.day@okaxis',
+      payeeName: 'Cafe Coffee Day',
+      amount: 245.5,
+      note: 'Latte',
+    });
+
+    expect(parseUpiQr('UPI://PAY?pa=chai.shop@ybl&pn=Sharma%20Tea&cu=INR')).toEqual({
+      upiId: 'chai.shop@ybl',
+      payeeName: 'Sharma Tea',
+    });
+
+    expect(parseUpiQr('rohit@okhdfcbank')).toEqual({
+      upiId: 'rohit@okhdfcbank',
+      payeeName: 'Rohit',
+    });
+
+    expect(parseUpiQr('https://example.com/not-upi')).toBeNull();
+    expect(parseUpiQr('upi://pay?pn=MissingAddress')).toBeNull();
   });
 });
 

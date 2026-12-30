@@ -1,15 +1,25 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2, ChevronDown, ChevronUp, ExternalLink, ShieldCheck } from 'lucide-react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  QrCode,
+  ShieldCheck,
+} from 'lucide-react';
 import { EnvelopeMetrics, Settings } from '../../types';
 import { formatINR, parseAmountInput } from '../../utils/currency';
-import { isValidUpiId } from '../../utils/upi';
+import { isValidUpiId, ParsedUpiQr } from '../../utils/upi';
 import { ModalSheet } from '../ui/ModalSheet';
 
 interface SpendSheetProps {
   open: boolean;
   metrics: EnvelopeMetrics | null;
   settings: Settings;
+  scannedQr?: { data: ParsedUpiQr; id: number } | null;
   onClose: () => void;
+  onOpenScanner: () => void;
   onLaunchUpi: (payload: {
     amount: number;
     note?: string;
@@ -24,7 +34,9 @@ export function SpendSheet({
   open,
   metrics,
   settings,
+  scannedQr,
   onClose,
+  onOpenScanner,
   onLaunchUpi,
   onRecordManual,
   onSaveDefaultUpi,
@@ -33,25 +45,65 @@ export function SpendSheet({
   const [note, setNote] = useState('');
   const [upiId, setUpiId] = useState(settings.defaultUpiId);
   const [payeeName, setPayeeName] = useState(settings.defaultPayeeName);
+  const [isFromQr, setIsFromQr] = useState(false);
   const [showUpiEditor, setShowUpiEditor] = useState(false);
   const [upiError, setUpiError] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const lastAppliedScanIdRef = useRef<number | null>(null);
+  const activeEnvelopeIdRef = useRef<string | null>(null);
+  const currentEnvelopeId = metrics?.envelope.id ?? null;
 
   useEffect(() => {
-    if (!open) return;
-    setAmountText('');
-    setNote('');
-    setUpiId(settings.defaultUpiId);
-    setPayeeName(settings.defaultPayeeName);
-    setShowUpiEditor(false);
-    setUpiError('');
+    // Reset form only when starting a new spend session for an envelope
+    // (NOT when temporarily hiding SpendSheet to open the QR scanner).
+    if (!currentEnvelopeId) {
+      activeEnvelopeIdRef.current = null;
+      lastAppliedScanIdRef.current = null;
+      return;
+    }
 
-    const isFinePointer =
-      typeof window !== 'undefined' && window.matchMedia?.('(pointer: fine)').matches;
-    if (!isFinePointer) return;
-    const t = window.setTimeout(() => inputRef.current?.focus(), 200);
-    return () => window.clearTimeout(t);
-  }, [open, settings.defaultUpiId, settings.defaultPayeeName]);
+    if (activeEnvelopeIdRef.current !== currentEnvelopeId) {
+      activeEnvelopeIdRef.current = currentEnvelopeId;
+      lastAppliedScanIdRef.current = null;
+      setAmountText('');
+      setNote('');
+      setUpiId(settings.defaultUpiId);
+      setPayeeName(settings.defaultPayeeName);
+      setIsFromQr(false);
+      setShowUpiEditor(false);
+      setUpiError('');
+
+      if (!scannedQr) {
+        const isFinePointer =
+          typeof window !== 'undefined' && window.matchMedia?.('(pointer: fine)').matches;
+        if (isFinePointer) {
+          const t = window.setTimeout(() => inputRef.current?.focus(), 200);
+          return () => window.clearTimeout(t);
+        }
+      }
+    }
+  }, [currentEnvelopeId, settings.defaultUpiId, settings.defaultPayeeName, scannedQr]);
+
+  // Apply scanned QR payload cleanly without overwriting manual fields unnecessarily
+  useEffect(() => {
+    if (!open || !scannedQr || lastAppliedScanIdRef.current === scannedQr.id) return;
+    lastAppliedScanIdRef.current = scannedQr.id;
+    const { data } = scannedQr;
+    setUpiId(data.upiId);
+    setPayeeName(data.payeeName);
+    setIsFromQr(true);
+    setUpiError('');
+    setShowUpiEditor(false);
+
+    if (data.amount !== undefined && data.amount > 0) {
+      setAmountText(String(data.amount));
+    }
+    if (data.note) {
+      setNote(data.note);
+    } else if (data.payeeName && data.payeeName !== 'Merchant') {
+      setNote((prev) => (prev.trim() ? prev : data.payeeName));
+    }
+  }, [open, scannedQr]);
 
   if (!metrics) return null;
 
@@ -81,7 +133,9 @@ export function SpendSheet({
     }
 
     setUpiError('');
+    // Don't overwrite the user's saved default UPI ID with a one-off merchant QR scan
     if (
+      !isFromQr &&
       onSaveDefaultUpi &&
       (cleanUpi !== settings.defaultUpiId || payeeName.trim() !== settings.defaultPayeeName)
     ) {
@@ -220,30 +274,56 @@ export function SpendSheet({
           />
         </div>
 
-        {/* Configurable UPI Recipient Row */}
-        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70">
-          <button
-            type="button"
-            onClick={() => setShowUpiEditor((prev) => !prev)}
-            className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left"
-          >
-            <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--text-muted)]">
-                Paying UPI ID
-              </p>
-              <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
-                {upiId.trim() || 'Not set — tap to add'}
-              </p>
-            </div>
-            <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-pocket-600 dark:text-pocket-400">
-              Edit
-              {showUpiEditor ? (
-                <ChevronUp className="h-4 w-4" />
-              ) : (
-                <ChevronDown className="h-4 w-4" />
-              )}
-            </span>
-          </button>
+        {/* Configurable UPI Recipient Row + Scan QR */}
+        <div
+          className={`rounded-2xl border ${
+            isFromQr
+              ? 'border-emerald-300 bg-emerald-50/50 dark:border-emerald-800/70 dark:bg-emerald-950/20'
+              : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70'
+          }`}
+        >
+          <div className="flex items-center gap-2 px-4 py-3">
+            <button
+              type="button"
+              onClick={() => setShowUpiEditor((prev) => !prev)}
+              className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left"
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--text-muted)]">
+                    {isFromQr ? 'Scanned merchant' : 'Paying UPI ID'}
+                  </p>
+                  {isFromQr && (
+                    <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300">
+                      QR
+                    </span>
+                  )}
+                </div>
+                <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
+                  {isFromQr && payeeName && payeeName !== 'Merchant'
+                    ? `${payeeName} · ${upiId}`
+                    : upiId.trim() || 'Not set — tap to add'}
+                </p>
+              </div>
+              <span className="flex shrink-0 items-center gap-0.5 text-xs font-semibold text-[var(--text-secondary)]">
+                {showUpiEditor ? (
+                  <ChevronUp className="h-4 w-4" />
+                ) : (
+                  <ChevronDown className="h-4 w-4" />
+                )}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenScanner}
+              aria-label="Scan UPI QR code"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-pocket-50 px-3 text-xs font-bold text-pocket-700 transition-colors hover:bg-pocket-100 dark:bg-pocket-900/40 dark:text-pocket-300"
+            >
+              <QrCode className="h-3.5 w-3.5" />
+              <span>Scan QR</span>
+            </button>
+          </div>
 
           {showUpiEditor && (
             <div className="space-y-2.5 border-t border-[var(--border-subtle)] px-4 py-3.5">
@@ -260,6 +340,7 @@ export function SpendSheet({
                   value={upiId}
                   onChange={(e) => {
                     setUpiId(e.target.value);
+                    setIsFromQr(false);
                     if (upiError) setUpiError('');
                   }}
                   placeholder="merchant@upi"
@@ -277,7 +358,10 @@ export function SpendSheet({
                   id="spend-payee-name"
                   type="text"
                   value={payeeName}
-                  onChange={(e) => setPayeeName(e.target.value)}
+                  onChange={(e) => {
+                    setPayeeName(e.target.value);
+                    setIsFromQr(false);
+                  }}
                   placeholder="Merchant"
                   className="h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm font-medium text-[var(--text-primary)] focus:border-pocket-500 focus:outline-none"
                 />

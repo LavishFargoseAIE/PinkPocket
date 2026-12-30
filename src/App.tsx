@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { WeeklyBudgetSheet } from './components/budget/WeeklyBudgetSheet';
 import { EnvelopeDetailSheet } from './components/envelopes/EnvelopeDetailSheet';
 import { EnvelopeFormSheet } from './components/envelopes/EnvelopeFormSheet';
 import { AppShell } from './components/layout/AppShell';
 import { OnboardingFlow } from './components/onboarding/OnboardingFlow';
 import { PaymentConfirmSheet } from './components/spend/PaymentConfirmSheet';
+import { QrScannerSheet } from './components/spend/QrScannerSheet';
+import { ScannedEnvelopePickerSheet } from './components/spend/ScannedEnvelopePickerSheet';
 import { SpendSheet } from './components/spend/SpendSheet';
 import { ConfirmDialog } from './components/ui/ConfirmDialog';
 import { ToastStack } from './components/ui/Toast';
@@ -14,6 +16,7 @@ import { HomeView } from './components/views/HomeView';
 import { SettingsView } from './components/views/SettingsView';
 import { useAppStore } from './hooks/useAppStore';
 import { Envelope, NavTab } from './types';
+import { ParsedUpiQr } from './utils/upi';
 
 export function App() {
   const store = useAppStore();
@@ -22,6 +25,10 @@ export function App() {
   const [spendEnvelopeId, setSpendEnvelopeId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [budgetSheetOpen, setBudgetSheetOpen] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [pendingScanForPicker, setPendingScanForPicker] = useState<ParsedUpiQr | null>(null);
+  const [scannedQr, setScannedQr] = useState<{ data: ParsedUpiQr; id: number } | null>(null);
+  const scanCounterRef = useRef(0);
   const [editingEnvelope, setEditingEnvelope] = useState<Envelope | null>(null);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
 
@@ -58,6 +65,30 @@ export function App() {
     const metrics = store.metricsById.get(envelopeId);
     if (!metrics || metrics.status === 'empty') return;
     setDetailEnvelopeId(null);
+    setScannedQr(null);
+    setSpendEnvelopeId(envelopeId);
+  };
+
+  const handleQrScanned = (data: ParsedUpiQr) => {
+    setScannerOpen(false);
+    scanCounterRef.current += 1;
+    const payload = { data, id: scanCounterRef.current };
+
+    if (spendEnvelopeId) {
+      // Launched from inside SpendSheet — prefill right back into that envelope
+      setScannedQr(payload);
+      return;
+    }
+
+    // Launched globally from Home — let user pick which envelope to spend from
+    setScannedQr(payload);
+    setPendingScanForPicker(data);
+  };
+
+  const handleSelectEnvelopeForScan = (envelopeId: string) => {
+    const metrics = store.metricsById.get(envelopeId);
+    if (!metrics || metrics.status === 'empty') return;
+    setPendingScanForPicker(null);
     setSpendEnvelopeId(envelopeId);
   };
 
@@ -100,6 +131,7 @@ export function App() {
             onOpenEnvelope={setDetailEnvelopeId}
             onCreateEnvelope={openCreateEnvelope}
             onEditWeeklyBudget={() => setBudgetSheetOpen(true)}
+            onScanToPay={() => setScannerOpen(true)}
             onLoadDemo={store.loadDemoData}
           />
         )}
@@ -173,10 +205,15 @@ export function App() {
 
       {/* Spend Money Sheet */}
       <SpendSheet
-        open={Boolean(spendMetrics)}
+        open={Boolean(spendMetrics) && !scannerOpen}
         metrics={spendMetrics}
         settings={store.state.settings}
-        onClose={() => setSpendEnvelopeId(null)}
+        scannedQr={scannedQr}
+        onClose={() => {
+          setSpendEnvelopeId(null);
+          setScannedQr(null);
+        }}
+        onOpenScanner={() => setScannerOpen(true)}
         onSaveDefaultUpi={(upiId, payeeName) =>
           store.updateSettings({ defaultUpiId: upiId, defaultPayeeName: payeeName })
         }
@@ -198,6 +235,25 @@ export function App() {
             note,
           });
         }}
+      />
+
+      {/* UPI QR Code Scanner Sheet */}
+      <QrScannerSheet
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onScanned={handleQrScanned}
+      />
+
+      {/* Pick Envelope after scanning QR from Home */}
+      <ScannedEnvelopePickerSheet
+        open={Boolean(pendingScanForPicker)}
+        scannedQr={pendingScanForPicker}
+        envelopeMetrics={store.envelopeMetrics}
+        onClose={() => {
+          setPendingScanForPicker(null);
+          setScannedQr(null);
+        }}
+        onSelectEnvelope={handleSelectEnvelopeForScan}
       />
 
       {/* Post-UPI Confirmation & Success Sheet */}

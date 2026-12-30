@@ -1,4 +1,4 @@
-import { AlertCircle, AlertTriangle, Pencil, Send, Trash2 } from 'lucide-react';
+import { AlertCircle, AlertTriangle, Pencil, QrCode, Send, Trash2 } from 'lucide-react';
 import { ENVELOPE_TONES, inferToneForIcon } from '../../constants/envelopes';
 import { EnvelopeMetrics, Transaction } from '../../types';
 import { formatINR } from '../../utils/currency';
@@ -13,6 +13,7 @@ interface EnvelopeDetailSheetProps {
   transactions: Transaction[];
   onClose: () => void;
   onSpend: (envelopeId: string) => void;
+  onScanToPay: (envelopeId: string) => void;
   onEdit: (envelopeId: string) => void;
   onDelete: (envelopeId: string) => void;
 }
@@ -23,6 +24,7 @@ export function EnvelopeDetailSheet({
   transactions,
   onClose,
   onSpend,
+  onScanToPay,
   onEdit,
   onDelete,
 }: EnvelopeDetailSheetProps) {
@@ -148,20 +150,34 @@ export function EnvelopeDetailSheet({
         </p>
       )}
 
-      {/* Primary CTA */}
-      <button
-        type="button"
-        disabled={isEmpty}
-        onClick={() => onSpend(envelope.id)}
-        className={`mt-4 flex h-13 w-full items-center justify-center gap-2 rounded-2xl px-6 text-[15px] font-bold transition-all ${
-          isEmpty
-            ? 'cursor-not-allowed bg-[var(--bg-surface-muted)] text-[var(--text-muted)]'
-            : 'bg-pocket-500 text-white shadow-sm hover:bg-pocket-600 active:scale-[0.985]'
-        }`}
-      >
-        <Send className="h-4.5 w-4.5" />
-        <span>{isEmpty ? 'Envelope Empty' : 'Spend Money'}</span>
-      </button>
+      {/* Primary CTAs */}
+      <div className="mt-4 flex gap-2.5">
+        <button
+          type="button"
+          disabled={isEmpty}
+          onClick={() => onSpend(envelope.id)}
+          className={`flex h-13 flex-1 items-center justify-center gap-2 rounded-2xl px-5 text-[15px] font-bold transition-colors ${
+            isEmpty
+              ? 'cursor-not-allowed bg-[var(--bg-surface-muted)] text-[var(--text-muted)]'
+              : 'bg-pocket-500 text-white shadow-sm hover:bg-pocket-600 active:scale-[0.985]'
+          }`}
+        >
+          <Send className="h-4.5 w-4.5" />
+          <span>{isEmpty ? 'Envelope Empty' : 'Spend Money'}</span>
+        </button>
+
+        {!isEmpty && (
+          <button
+            type="button"
+            onClick={() => onScanToPay(envelope.id)}
+            aria-label={`Scan QR to pay from ${envelope.name}`}
+            className="flex h-13 shrink-0 items-center justify-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-4 text-sm font-bold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-surface-muted)] active:scale-[0.985]"
+          >
+            <QrCode className="h-4.5 w-4.5 text-pocket-500" />
+            <span>Scan QR</span>
+          </button>
+        )}
+      </div>
 
       {/* Recent Transactions */}
       <div className="mt-6">

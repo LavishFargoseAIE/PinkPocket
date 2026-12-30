@@ -6,7 +6,6 @@ import { AppShell } from './components/layout/AppShell';
 import { OnboardingFlow } from './components/onboarding/OnboardingFlow';
 import { PaymentConfirmSheet } from './components/spend/PaymentConfirmSheet';
 import { QrScannerSheet } from './components/spend/QrScannerSheet';
-import { ScannedEnvelopePickerSheet } from './components/spend/ScannedEnvelopePickerSheet';
 import { SpendSheet } from './components/spend/SpendSheet';
 import { ConfirmDialog } from './components/ui/ConfirmDialog';
 import { ToastStack } from './components/ui/Toast';
@@ -26,7 +25,6 @@ export function App() {
   const [formOpen, setFormOpen] = useState(false);
   const [budgetSheetOpen, setBudgetSheetOpen] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
-  const [pendingScanForPicker, setPendingScanForPicker] = useState<ParsedUpiQr | null>(null);
   const [scannedQr, setScannedQr] = useState<{ data: ParsedUpiQr; id: number } | null>(null);
   const scanCounterRef = useRef(0);
   const [editingEnvelope, setEditingEnvelope] = useState<Envelope | null>(null);
@@ -69,27 +67,19 @@ export function App() {
     setSpendEnvelopeId(envelopeId);
   };
 
+  const openScanForEnvelope = (envelopeId: string) => {
+    const metrics = store.metricsById.get(envelopeId);
+    if (!metrics || metrics.status === 'empty') return;
+    setDetailEnvelopeId(null);
+    setScannedQr(null);
+    setSpendEnvelopeId(envelopeId);
+    setScannerOpen(true);
+  };
+
   const handleQrScanned = (data: ParsedUpiQr) => {
     setScannerOpen(false);
     scanCounterRef.current += 1;
-    const payload = { data, id: scanCounterRef.current };
-
-    if (spendEnvelopeId) {
-      // Launched from inside SpendSheet — prefill right back into that envelope
-      setScannedQr(payload);
-      return;
-    }
-
-    // Launched globally from Home — let user pick which envelope to spend from
-    setScannedQr(payload);
-    setPendingScanForPicker(data);
-  };
-
-  const handleSelectEnvelopeForScan = (envelopeId: string) => {
-    const metrics = store.metricsById.get(envelopeId);
-    if (!metrics || metrics.status === 'empty') return;
-    setPendingScanForPicker(null);
-    setSpendEnvelopeId(envelopeId);
+    setScannedQr({ data, id: scanCounterRef.current });
   };
 
   const requestDeleteEnvelope = (envelopeId: string) => {
@@ -131,7 +121,6 @@ export function App() {
             onOpenEnvelope={setDetailEnvelopeId}
             onCreateEnvelope={openCreateEnvelope}
             onEditWeeklyBudget={() => setBudgetSheetOpen(true)}
-            onScanToPay={() => setScannerOpen(true)}
             onLoadDemo={store.loadDemoData}
           />
         )}
@@ -182,6 +171,7 @@ export function App() {
         transactions={detailTransactions}
         onClose={() => setDetailEnvelopeId(null)}
         onSpend={openSpendFlow}
+        onScanToPay={openScanForEnvelope}
         onEdit={openEditEnvelope}
         onDelete={requestDeleteEnvelope}
       />
@@ -242,18 +232,6 @@ export function App() {
         open={scannerOpen}
         onClose={() => setScannerOpen(false)}
         onScanned={handleQrScanned}
-      />
-
-      {/* Pick Envelope after scanning QR from Home */}
-      <ScannedEnvelopePickerSheet
-        open={Boolean(pendingScanForPicker)}
-        scannedQr={pendingScanForPicker}
-        envelopeMetrics={store.envelopeMetrics}
-        onClose={() => {
-          setPendingScanForPicker(null);
-          setScannedQr(null);
-        }}
-        onSelectEnvelope={handleSelectEnvelopeForScan}
       />
 
       {/* Post-UPI Confirmation & Success Sheet */}

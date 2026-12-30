@@ -1,4 +1,4 @@
-import { CalendarDays, Pencil, Plus, QrCode, Sparkles, WalletCards } from 'lucide-react';
+import { CalendarDays, Pencil, Plus, Sparkles, WalletCards } from 'lucide-react';
 import { DashboardSummary, EnvelopeMetrics } from '../../types';
 import { formatINR } from '../../utils/currency';
 import { getGreeting } from '../../utils/dates';
@@ -16,7 +16,6 @@ interface HomeViewProps {
   onOpenEnvelope: (envelopeId: string) => void;
   onCreateEnvelope: () => void;
   onEditWeeklyBudget: () => void;
-  onScanToPay: () => void;
   onLoadDemo: () => void;
 }
 
@@ -28,7 +27,6 @@ export function HomeView({
   onOpenEnvelope,
   onCreateEnvelope,
   onEditWeeklyBudget,
-  onScanToPay,
   onLoadDemo,
 }: HomeViewProps) {
   const greeting = getGreeting(now);
@@ -58,28 +56,15 @@ export function HomeView({
           </h1>
         </div>
 
-        <div className="mt-1 flex shrink-0 items-center gap-2">
-          {envelopeMetrics.length > 0 && (
-            <button
-              type="button"
-              onClick={onScanToPay}
-              aria-label="Scan QR to pay"
-              className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs transition-colors hover:bg-[var(--bg-surface-muted)] active:scale-95 sm:w-auto sm:gap-1.5 sm:px-3.5"
-            >
-              <QrCode className="h-5 w-5 text-pocket-500" />
-              <span className="hidden text-sm font-bold sm:inline">Scan</span>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={onCreateEnvelope}
-            aria-label="Create Envelope"
-            className="flex h-11 w-11 items-center justify-center rounded-2xl bg-pocket-500 text-white shadow-sm transition-colors hover:bg-pocket-600 active:scale-95 sm:w-auto sm:gap-1.5 sm:px-4"
-          >
-            <Plus className="h-5 w-5" strokeWidth={2.5} />
-            <span className="hidden text-sm font-bold sm:inline">Add</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onCreateEnvelope}
+          aria-label="Create Envelope"
+          className="mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-pocket-500 text-white shadow-sm transition-colors hover:bg-pocket-600 active:scale-95 sm:w-auto sm:gap-1.5 sm:px-4"
+        >
+          <Plus className="h-5 w-5" strokeWidth={2.5} />
+          <span className="hidden text-sm font-bold sm:inline">Add</span>
+        </button>
       </header>
 
       {/* Weekly Summary Hero Card */}

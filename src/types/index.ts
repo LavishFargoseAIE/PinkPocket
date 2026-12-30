@@ -39,6 +39,7 @@ export interface Settings {
   carryOver: boolean;
   theme: ThemeMode;
   weekStartsOnMonday: boolean;
+  weeklyBudgetTarget?: number;
 }
 
 export interface PendingPayment {
@@ -83,6 +84,8 @@ export interface DashboardSummary {
   percentSpent: number;
   safeToSpendToday: number;
   envelopeCount: number;
+  weeklyBudgetTarget?: number;
+  unallocatedBudget?: number;
 }
 
 export interface AppStateData {

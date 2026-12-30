@@ -3,6 +3,7 @@ import {
   calculateDashboardSummary,
   calculateEnvelopeMetrics,
   getSpendStatus,
+  scaleEnvelopesToBudget,
 } from '../utils/budget';
 import { formatINR, formatUpiAmount, parseAmountInput } from '../utils/currency';
 import { getDaysLeftInWeek, getLocalWeekStart, getWeekId } from '../utils/dates';
@@ -150,6 +151,42 @@ describe('weekly budget and carryover calculations', () => {
     expect(summary.totalRemaining).toBe(2650);
     expect(summary.envelopeCount).toBe(2);
     expect(summary.safeToSpendToday).toBe(530); // 2650 / 5
+  });
+
+  it('tracks custom weekly budget target and unallocated difference', () => {
+    const m1 = calculateEnvelopeMetrics(
+      envelope,
+      transactions,
+      { carryOver: false, weekStartsOnMonday: true },
+      wed
+    );
+    const summary = calculateDashboardSummary(
+      [m1],
+      { weekStartsOnMonday: true, weeklyBudgetTarget: 3500 },
+      wed
+    );
+    expect(summary.weeklyBudgetTarget).toBe(3500);
+    expect(summary.unallocatedBudget).toBe(1500); // 3500 - 2000
+
+    const overSummary = calculateDashboardSummary(
+      [m1],
+      { weekStartsOnMonday: true, weeklyBudgetTarget: 1500 },
+      wed
+    );
+    expect(overSummary.unallocatedBudget).toBe(-500); // 1500 - 2000
+  });
+
+  it('scales envelopes proportionally to match new weekly budget exactly', () => {
+    const envs: Envelope[] = [
+      { id: '1', name: 'Food', icon: '🍔', weeklyBudget: 2000, createdAt: new Date().toISOString() },
+      { id: '2', name: 'Travel', icon: '🚕', weeklyBudget: 1000, createdAt: new Date().toISOString() },
+      { id: '3', name: 'Fun', icon: '🎮', weeklyBudget: 500, createdAt: new Date().toISOString() },
+    ];
+    const scaled = scaleEnvelopesToBudget(envs, 7000);
+    expect(scaled.reduce((s, e) => s + e.weeklyBudget, 0)).toBe(7000);
+    expect(scaled[0].weeklyBudget).toBe(4000);
+    expect(scaled[1].weeklyBudget).toBe(2000);
+    expect(scaled[2].weeklyBudget).toBe(1000);
   });
 });
 

@@ -1,4 +1,4 @@
-import { CalendarDays, Plus, Sparkles, WalletCards } from 'lucide-react';
+import { CalendarDays, Pencil, Plus, Sparkles, WalletCards } from 'lucide-react';
 import { DashboardSummary, EnvelopeMetrics } from '../../types';
 import { formatINR } from '../../utils/currency';
 import { getGreeting } from '../../utils/dates';
@@ -15,6 +15,7 @@ interface HomeViewProps {
   carryOverEnabled: boolean;
   onOpenEnvelope: (envelopeId: string) => void;
   onCreateEnvelope: () => void;
+  onEditWeeklyBudget: () => void;
   onLoadDemo: () => void;
 }
 
@@ -25,6 +26,7 @@ export function HomeView({
   carryOverEnabled,
   onOpenEnvelope,
   onCreateEnvelope,
+  onEditWeeklyBudget,
   onLoadDemo,
 }: HomeViewProps) {
   const greeting = getGreeting(now);
@@ -105,15 +107,44 @@ export function HomeView({
             </strong>{' '}
             spent this week
           </span>
-          <span className="tabular-nums font-medium text-[var(--text-muted)]">
-            {formatINR(summary.totalEffectiveBudget)} weekly budget
-            {carryOverEnabled && summary.totalCarryOver > 0 && (
-              <span className="ml-1 font-semibold text-emerald-600 dark:text-emerald-400">
-                (+{formatINR(summary.totalCarryOver)})
-              </span>
-            )}
-          </span>
+          <button
+            type="button"
+            onClick={onEditWeeklyBudget}
+            className="tabular-nums inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium text-[var(--text-muted)] transition-colors hover:bg-black/[0.05] hover:text-[var(--text-primary)] dark:hover:bg-white/[0.08]"
+            aria-label="Edit weekly budget"
+          >
+            <span>
+              {formatINR(summary.weeklyBudgetTarget ?? summary.totalEffectiveBudget)} weekly budget
+              {carryOverEnabled && summary.totalCarryOver > 0 && summary.weeklyBudgetTarget === undefined && (
+                <span className="ml-1 font-semibold text-emerald-600 dark:text-emerald-400">
+                  (+{formatINR(summary.totalCarryOver)})
+                </span>
+              )}
+            </span>
+            <Pencil className="h-3 w-3 shrink-0" />
+          </button>
         </div>
+
+        {summary.unallocatedBudget !== undefined && summary.unallocatedBudget !== 0 && (
+          <div className="relative z-10 mt-2.5 flex items-center justify-between border-t border-dashed border-[var(--border-subtle)] pt-2.5 text-[11px]">
+            <span className="font-medium text-[var(--text-secondary)]">
+              {formatINR(summary.totalWeeklyBudget)} allocated across envelopes
+            </span>
+            <button
+              type="button"
+              onClick={onEditWeeklyBudget}
+              className={`tabular-nums rounded-full px-2 py-0.5 font-bold ${
+                summary.unallocatedBudget > 0
+                  ? 'bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300'
+                  : 'bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
+              }`}
+            >
+              {summary.unallocatedBudget > 0
+                ? `${formatINR(summary.unallocatedBudget)} unallocated`
+                : `${formatINR(Math.abs(summary.unallocatedBudget))} over budget`}
+            </button>
+          </div>
+        )}
       </section>
 
       {/* Safe to spend today informational card */}

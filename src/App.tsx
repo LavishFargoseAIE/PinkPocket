@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { WeeklyBudgetSheet } from './components/budget/WeeklyBudgetSheet';
 import { EnvelopeDetailSheet } from './components/envelopes/EnvelopeDetailSheet';
 import { EnvelopeFormSheet } from './components/envelopes/EnvelopeFormSheet';
 import { AppShell } from './components/layout/AppShell';
@@ -20,6 +21,7 @@ export function App() {
   const [detailEnvelopeId, setDetailEnvelopeId] = useState<string | null>(null);
   const [spendEnvelopeId, setSpendEnvelopeId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
+  const [budgetSheetOpen, setBudgetSheetOpen] = useState(false);
   const [editingEnvelope, setEditingEnvelope] = useState<Envelope | null>(null);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
 
@@ -97,6 +99,7 @@ export function App() {
             carryOverEnabled={store.state.settings.carryOver}
             onOpenEnvelope={setDetailEnvelopeId}
             onCreateEnvelope={openCreateEnvelope}
+            onEditWeeklyBudget={() => setBudgetSheetOpen(true)}
             onLoadDemo={store.loadDemoData}
           />
         )}
@@ -113,20 +116,25 @@ export function App() {
           <EnvelopesView
             envelopeMetrics={store.envelopeMetrics}
             totalWeeklyBudget={store.summary.totalWeeklyBudget}
+            weeklyBudgetTarget={store.summary.weeklyBudgetTarget}
+            unallocatedBudget={store.summary.unallocatedBudget}
             onCreate={openCreateEnvelope}
             onEdit={openEditEnvelope}
             onDelete={requestDeleteEnvelope}
             onSpend={openSpendFlow}
             onOpenDetail={setDetailEnvelopeId}
+            onEditWeeklyBudget={() => setBudgetSheetOpen(true)}
           />
         )}
 
         {activeTab === 'settings' && (
           <SettingsView
             settings={store.state.settings}
+            totalWeeklyBudget={store.summary.totalWeeklyBudget}
             envelopeCount={store.state.envelopes.length}
             transactionCount={store.state.transactions.length}
             onUpdateSettings={store.updateSettings}
+            onEditWeeklyBudget={() => setBudgetSheetOpen(true)}
             onExportData={store.exportData}
             onLoadDemo={store.loadDemoData}
             onResetAll={store.resetAllData}
@@ -203,6 +211,16 @@ export function App() {
         onConfirm={store.confirmPendingPayment}
         onCancel={store.cancelPendingPayment}
         onDone={store.closeConfirmPaymentSheet}
+      />
+
+      {/* Weekly Budget Editor Sheet */}
+      <WeeklyBudgetSheet
+        open={budgetSheetOpen}
+        envelopes={store.state.envelopes}
+        allocatedTotal={store.summary.totalWeeklyBudget}
+        currentTarget={store.state.settings.weeklyBudgetTarget}
+        onClose={() => setBudgetSheetOpen(false)}
+        onSave={store.setWeeklyBudget}
       />
 
       {/* Delete Envelope Confirmation (preserves history) */}

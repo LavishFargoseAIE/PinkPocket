@@ -8,21 +8,27 @@ import { ProgressBar } from '../ui/ProgressBar';
 interface EnvelopesViewProps {
   envelopeMetrics: EnvelopeMetrics[];
   totalWeeklyBudget: number;
+  weeklyBudgetTarget?: number;
+  unallocatedBudget?: number;
   onCreate: () => void;
   onEdit: (envelopeId: string) => void;
   onDelete: (envelopeId: string) => void;
   onSpend: (envelopeId: string) => void;
   onOpenDetail: (envelopeId: string) => void;
+  onEditWeeklyBudget: () => void;
 }
 
 export function EnvelopesView({
   envelopeMetrics,
   totalWeeklyBudget,
+  weeklyBudgetTarget,
+  unallocatedBudget,
   onCreate,
   onEdit,
   onDelete,
   onSpend,
   onOpenDetail,
+  onEditWeeklyBudget,
 }: EnvelopesViewProps) {
   return (
     <div className="space-y-5">
@@ -35,13 +41,37 @@ export function EnvelopesView({
             Envelopes
           </h1>
           {envelopeMetrics.length > 0 && (
-            <p className="mt-1 text-sm text-[var(--text-secondary)]">
-              <span className="tabular-nums font-bold text-[var(--text-primary)]">
-                {formatINR(totalWeeklyBudget)}
-              </span>{' '}
-              allocated per week across {envelopeMetrics.length}{' '}
-              {envelopeMetrics.length === 1 ? 'envelope' : 'envelopes'}
-            </p>
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-[var(--text-secondary)]">
+              <span>
+                <span className="tabular-nums font-bold text-[var(--text-primary)]">
+                  {formatINR(totalWeeklyBudget)}
+                </span>{' '}
+                {weeklyBudgetTarget !== undefined
+                  ? `of ${formatINR(weeklyBudgetTarget)} weekly budget`
+                  : 'allocated per week'}
+              </span>
+              <button
+                type="button"
+                onClick={onEditWeeklyBudget}
+                className="inline-flex items-center gap-1 rounded-full bg-pocket-50 px-2.5 py-0.5 text-xs font-bold text-pocket-700 transition-colors hover:bg-pocket-100 dark:bg-pocket-900/35 dark:text-pocket-300"
+              >
+                <Pencil className="h-3 w-3" />
+                Edit budget
+              </button>
+              {unallocatedBudget !== undefined && unallocatedBudget !== 0 && (
+                <span
+                  className={`tabular-nums text-xs font-semibold ${
+                    unallocatedBudget > 0
+                      ? 'text-sky-700 dark:text-sky-300'
+                      : 'text-amber-700 dark:text-amber-300'
+                  }`}
+                >
+                  {unallocatedBudget > 0
+                    ? `(${formatINR(unallocatedBudget)} unallocated)`
+                    : `(${formatINR(Math.abs(unallocatedBudget))} over target)`}
+                </span>
+              )}
+            </div>
           )}
         </div>
 

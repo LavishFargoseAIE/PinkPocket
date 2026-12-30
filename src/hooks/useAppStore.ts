@@ -11,7 +11,11 @@ import {
   ToastMessage,
   Transaction,
 } from '../types';
-import { calculateDashboardSummary, calculateEnvelopeMetrics } from '../utils/budget';
+import {
+  calculateDashboardSummary,
+  calculateEnvelopeMetrics,
+  scaleEnvelopesToBudget,
+} from '../utils/budget';
 import { getLocalDayKey, getWeekId } from '../utils/dates';
 import { createId } from '../utils/id';
 import { buildUpiUrl } from '../utils/upi';
@@ -492,6 +496,43 @@ export function useAppStore() {
     []
   );
 
+  const setWeeklyBudget = useCallback(
+    (target: number | undefined, options?: { scaleEnvelopes?: boolean }) => {
+      const normalized =
+        target !== undefined && Number.isFinite(target) && target > 0
+          ? Math.round(target * 100) / 100
+          : undefined;
+
+      setState((prev) => {
+        const shouldScale =
+          Boolean(options?.scaleEnvelopes) &&
+          normalized !== undefined &&
+          prev.envelopes.length > 0;
+        const nextEnvelopes = shouldScale
+          ? scaleEnvelopesToBudget(prev.envelopes, normalized)
+          : prev.envelopes;
+
+        return {
+          ...prev,
+          envelopes: nextEnvelopes,
+          settings: {
+            ...prev.settings,
+            weeklyBudgetTarget: normalized,
+          },
+        };
+      });
+
+      if (normalized === undefined) {
+        pushToast('Weekly budget now matches your envelope total.');
+      } else if (options?.scaleEnvelopes) {
+        pushToast('Weekly budget updated & envelopes scaled.', 'success');
+      } else {
+        pushToast('Weekly budget updated.', 'success');
+      }
+    },
+    [pushToast]
+  );
+
   const loadDemoData = useCallback(() => {
     const demo = createDemoData(new Date());
     setState((prev) => ({
@@ -551,6 +592,7 @@ export function useAppStore() {
     cancelPendingPayment,
     closeConfirmPaymentSheet,
     updateSettings,
+    setWeeklyBudget,
     loadDemoData,
     resetAllData,
     exportData,

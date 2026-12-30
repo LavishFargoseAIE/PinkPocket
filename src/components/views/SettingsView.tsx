@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   Check,
+  ChevronRight,
   Database,
   Download,
   Monitor,
@@ -10,14 +11,17 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Settings, ThemeMode } from '../../types';
+import { formatINR } from '../../utils/currency';
 import { isValidUpiId } from '../../utils/upi';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 
 interface SettingsViewProps {
   settings: Settings;
+  totalWeeklyBudget: number;
   envelopeCount: number;
   transactionCount: number;
   onUpdateSettings: (partial: Partial<Settings>) => void;
+  onEditWeeklyBudget: () => void;
   onExportData: () => void;
   onLoadDemo: () => void;
   onResetAll: () => void;
@@ -73,9 +77,11 @@ function ToggleRow({
 
 export function SettingsView({
   settings,
+  totalWeeklyBudget,
   envelopeCount,
   transactionCount,
   onUpdateSettings,
+  onEditWeeklyBudget,
   onExportData,
   onLoadDemo,
   onResetAll,
@@ -133,6 +139,26 @@ export function SettingsView({
           Budget
         </h2>
         <div className="surface-card divide-y divide-[var(--border-subtle)] overflow-hidden rounded-[24px]">
+          <button
+            type="button"
+            onClick={onEditWeeklyBudget}
+            className="flex w-full items-center justify-between gap-4 px-4 py-4 text-left transition-colors hover:bg-[var(--bg-surface-muted)]/60 sm:px-5"
+          >
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-[var(--text-primary)]">Weekly budget</p>
+              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                {settings.weeklyBudgetTarget !== undefined
+                  ? 'Custom weekly target (envelopes total ' + formatINR(totalWeeklyBudget) + ')'
+                  : 'Currently matches the sum of your envelopes.'}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <span className="tabular-nums text-sm font-bold text-pocket-600 dark:text-pocket-400">
+                {formatINR(settings.weeklyBudgetTarget ?? totalWeeklyBudget)}
+              </span>
+              <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
+            </div>
+          </button>
           <ToggleRow
             id="setting-monday"
             label="Week starts on Monday"

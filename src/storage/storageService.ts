@@ -133,6 +133,12 @@ function sanitizeSettings(item: unknown): Settings {
       typeof item.weekStartsOnMonday === 'boolean'
         ? item.weekStartsOnMonday
         : DEFAULT_SETTINGS.weekStartsOnMonday,
+    weeklyBudgetTarget:
+      typeof item.weeklyBudgetTarget === 'number' &&
+      Number.isFinite(item.weeklyBudgetTarget) &&
+      item.weeklyBudgetTarget > 0
+        ? Math.round(item.weeklyBudgetTarget * 100) / 100
+        : undefined,
   };
 }
 

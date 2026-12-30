@@ -131,7 +131,7 @@ export function calculateEnvelopeMetrics(
  */
 export function calculateDashboardSummary(
   envelopeMetrics: EnvelopeMetrics[],
-  settings: Pick<Settings, 'weekStartsOnMonday'>,
+  settings: Pick<Settings, 'weekStartsOnMonday' | 'weeklyBudgetTarget'>,
   now: Date = new Date()
 ): DashboardSummary {
   const startsOnMonday = settings.weekStartsOnMonday ?? true;
@@ -148,6 +148,17 @@ export function calculateDashboardSummary(
     totalEffectiveBudget > 0 ? Math.min(100, (totalSpent / totalEffectiveBudget) * 100) : 0;
   const safeToSpendToday = daysLeftInWeek > 0 ? Math.floor(totalRemaining / daysLeftInWeek) : 0;
 
+  const weeklyBudgetTarget =
+    typeof settings.weeklyBudgetTarget === 'number' &&
+    Number.isFinite(settings.weeklyBudgetTarget) &&
+    settings.weeklyBudgetTarget > 0
+      ? settings.weeklyBudgetTarget
+      : undefined;
+  const unallocatedBudget =
+    weeklyBudgetTarget !== undefined
+      ? Math.round((weeklyBudgetTarget - totalWeeklyBudget) * 100) / 100
+      : undefined;
+
   return {
     weekId,
     weekRangeLabel,
@@ -160,5 +171,44 @@ export function calculateDashboardSummary(
     percentSpent,
     safeToSpendToday,
     envelopeCount: envelopeMetrics.length,
+    weeklyBudgetTarget,
+    unallocatedBudget,
   };
+}
+
+/**
+ * Scales envelopes proportionally so their weekly budgets sum exactly to targetBudget.
+ * Rounds nicely to the nearest ₹10 when targetBudget >= envelopes.length * 20,
+ * adjusting the largest envelope for any rounding remainder.
+ */
+export function scaleEnvelopesToBudget(envelopes: Envelope[], targetBudget: number): Envelope[] {
+  const safeTarget = Math.max(0, Math.round(targetBudget));
+  if (envelopes.length === 0 || safeTarget <= 0) return envelopes;
+
+  const currentTotal = envelopes.reduce((sum, env) => sum + Math.max(0, env.weeklyBudget), 0);
+  const step = safeTarget >= envelopes.length * 20 && safeTarget % 10 === 0 ? 10 : 1;
+
+  const scaled = envelopes.map((env) => {
+    const share =
+      currentTotal > 0 ? Math.max(0, env.weeklyBudget) / currentTotal : 1 / envelopes.length;
+    const raw = share * safeTarget;
+    const rounded = Math.max(step === 10 && safeTarget >= envelopes.length * 10 ? 10 : 0, Math.round(raw / step) * step);
+    return { env, budget: rounded };
+  });
+
+  // Adjust the largest envelope so the sum equals safeTarget exactly
+  const sumScaled = scaled.reduce((sum, item) => sum + item.budget, 0);
+  const diff = safeTarget - sumScaled;
+  if (diff !== 0) {
+    let largestIdx = 0;
+    for (let i = 1; i < scaled.length; i++) {
+      if (scaled[i].budget > scaled[largestIdx].budget) largestIdx = i;
+    }
+    scaled[largestIdx].budget = Math.max(0, scaled[largestIdx].budget + diff);
+  }
+
+  return scaled.map((item) => ({
+    ...item.env,
+    weeklyBudget: item.budget,
+  }));
 }

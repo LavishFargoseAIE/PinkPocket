@@ -204,10 +204,6 @@ export function App() {
           setScannedQr(null);
         }}
         onOpenScanner={() => setScannerOpen(true)}
-        onPayDirectly={({ amount, note }) => {
-          if (!spendMetrics) return;
-          store.prepareDirectPayment({ envelope: spendMetrics.envelope, amount, note });
-        }}
         onSaveDefaultUpi={(upiId, payeeName) =>
           store.updateSettings({ defaultUpiId: upiId, defaultPayeeName: payeeName })
         }

@@ -383,32 +383,6 @@ export function useAppStore() {
     [state.settings.defaultUpiId, state.settings.defaultPayeeName]
   );
 
-  const prepareDirectPayment = useCallback(
-    ({ envelope, amount, note }: Pick<StartPaymentInput, 'envelope' | 'amount' | 'note'>) => {
-      if (fallbackTimerRef.current !== null) {
-        window.clearTimeout(fallbackTimerRef.current);
-        fallbackTimerRef.current = null;
-      }
-      setLastCompletedTx(null);
-      setState((prev) => ({
-        ...prev,
-        pendingPayment: {
-          id: createId('pay'),
-          envelopeId: envelope.id,
-          envelopeName: envelope.name,
-          envelopeIcon: envelope.icon,
-          amount: Math.round(amount * 100) / 100,
-          note: note?.trim() || undefined,
-          createdAt: new Date().toISOString(),
-          launched: false,
-          method: 'manual',
-        },
-      }));
-      setShowConfirmPayment(true);
-    },
-    []
-  );
-
   const recordPaymentDirectly = useCallback(
     ({ envelope, amount, note }: Pick<StartPaymentInput, 'envelope' | 'amount' | 'note'>) => {
       const tx: Transaction = {
@@ -614,7 +588,6 @@ export function useAppStore() {
     updateEnvelope,
     deleteEnvelope,
     launchUpiPayment,
-    prepareDirectPayment,
     recordPaymentDirectly,
     confirmPendingPayment,
     cancelPendingPayment,

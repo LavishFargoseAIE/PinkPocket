@@ -94,19 +94,10 @@ export function PaymentConfirmSheet({
       onClose={onCancel}
       preventBackdropClose
       hideCloseButton
-      title={pendingPayment.method === 'manual' ? 'Pay directly in your UPI app' : 'Did you complete the payment?'}
+      title="Did you complete the payment?"
       maxWidthClass="md:max-w-[420px]"
     >
       <div className="space-y-4">
-        {pendingPayment.method === 'manual' && (
-          <div className="space-y-2 rounded-2xl bg-[var(--bg-surface-muted)] px-4 py-3 text-sm text-[var(--text-secondary)]">
-            <ol className="list-decimal space-y-1.5 pl-5">
-              <li>Open Google Pay or your preferred UPI app.</li>
-              <li>Scan the merchant’s QR in that app and pay the amount below.</li>
-              <li>Return here and confirm once the payment succeeds.</li>
-            </ol>
-          </div>
-        )}
         {pendingPayment.fallbackNeeded && (
           <div className="flex items-start gap-2.5 rounded-2xl bg-amber-50 px-4 py-3 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
             <AlertCircle className="mt-0.5 h-4.5 w-4.5 shrink-0" />

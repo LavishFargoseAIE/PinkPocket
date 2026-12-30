@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { Settings, ThemeMode } from '../../types';
 import { formatINR } from '../../utils/currency';
-import { isValidUpiId } from '../../utils/upi';
+import { isConfiguredUpiId } from '../../utils/upi';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 
 interface SettingsViewProps {
@@ -102,8 +102,8 @@ export function SettingsView({
   const handleSaveUpi = (e: React.FormEvent) => {
     e.preventDefault();
     const cleanUpi = upiId.trim();
-    if (cleanUpi && !isValidUpiId(cleanUpi)) {
-      setUpiError('Enter a valid UPI ID (example: merchant@upi).');
+    if (cleanUpi && !isConfiguredUpiId(cleanUpi)) {
+      setUpiError('Enter the recipient’s actual UPI ID (for example, name@bank).');
       return;
     }
     setUpiError('');
@@ -214,7 +214,7 @@ export function SettingsView({
                 setUpiId(e.target.value);
                 if (upiError) setUpiError('');
               }}
-              placeholder="merchant@upi"
+              placeholder="name@bank"
               className="h-11 w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 text-sm font-semibold text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-pocket-500 focus:outline-none"
             />
           </div>

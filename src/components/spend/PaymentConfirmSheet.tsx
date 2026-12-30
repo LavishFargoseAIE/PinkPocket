@@ -55,7 +55,7 @@ export function PaymentConfirmSheet({
           </h2>
           <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
             <span className="tabular-nums font-bold text-[var(--text-primary)]">
-              {formatINR(completedInfo.tx.amount)}
+              {formatINR(completedInfo.tx.amount, true)}
             </span>{' '}
             deducted from {completedInfo.envelopeIcon} {completedInfo.envelopeName}
           </p>
@@ -102,7 +102,7 @@ export function PaymentConfirmSheet({
           <div className="flex items-start gap-2.5 rounded-2xl bg-amber-50 px-4 py-3 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
             <AlertCircle className="mt-0.5 h-4.5 w-4.5 shrink-0" />
             <p className="text-xs font-medium leading-relaxed">
-              Your device couldn&apos;t open a UPI app. You can still record this payment manually.
+              If your UPI app did not open, you can try again. Record the payment only if you paid separately.
             </p>
           </div>
         )}
@@ -118,7 +118,7 @@ export function PaymentConfirmSheet({
                 {pendingPayment.envelopeName}
               </p>
               <p className="tabular-nums text-2xl font-extrabold text-[var(--text-primary)]">
-                {formatINR(pendingPayment.amount)}
+                {formatINR(pendingPayment.amount, true)}
               </p>
             </div>
           </div>
@@ -158,9 +158,7 @@ export function PaymentConfirmSheet({
             className="flex h-13 w-full items-center justify-center gap-2 rounded-2xl bg-pocket-500 px-5 text-[15px] font-bold text-white shadow-sm transition-all hover:bg-pocket-600 active:scale-[0.985]"
           >
             <Check className="h-4.5 w-4.5" strokeWidth={2.5} />
-            <span>
-              {pendingPayment.fallbackNeeded ? 'Record Payment' : 'Yes, payment completed'}
-            </span>
+            <span>Yes, payment completed</span>
           </button>
 
           <button

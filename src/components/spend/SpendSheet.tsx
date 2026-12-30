@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { EnvelopeMetrics, Settings } from '../../types';
 import { formatINR, parseAmountInput } from '../../utils/currency';
-import { isValidUpiId, ParsedUpiQr } from '../../utils/upi';
+import { isConfiguredUpiId, ParsedUpiQr } from '../../utils/upi';
 import { ModalSheet } from '../ui/ModalSheet';
 
 interface SpendSheetProps {
@@ -123,12 +123,12 @@ export function SpendSheet({
     const cleanUpi = upiId.trim();
     if (!cleanUpi) {
       setShowUpiEditor(true);
-      setUpiError('Enter a UPI ID (for example: merchant@upi), or use Record Payment below.');
+      setUpiError('Enter the recipient’s UPI ID or scan their QR code, or record a payment manually.');
       return;
     }
-    if (!isValidUpiId(cleanUpi)) {
+    if (!isConfiguredUpiId(cleanUpi)) {
       setShowUpiEditor(true);
-      setUpiError('Please enter a valid UPI ID (example: name@bank or merchant@upi).');
+      setUpiError('Enter the recipient’s actual UPI ID or scan their QR code.');
       return;
     }
 
@@ -343,7 +343,7 @@ export function SpendSheet({
                     setIsFromQr(false);
                     if (upiError) setUpiError('');
                   }}
-                  placeholder="merchant@upi"
+                  placeholder="name@bank"
                   className="h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm font-medium text-[var(--text-primary)] focus:border-pocket-500 focus:outline-none"
                 />
               </div>
@@ -387,7 +387,7 @@ export function SpendSheet({
             }`}
           >
             <span>
-              {canProceedAmount ? `Pay ${formatINR(parsedAmount)} with UPI` : 'Pay with UPI'}
+              {canProceedAmount ? `Pay ${formatINR(parsedAmount, true)} with UPI` : 'Pay with UPI'}
             </span>
             <ExternalLink className="h-4 w-4" />
           </button>
@@ -416,7 +416,7 @@ export function SpendSheet({
           <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-pocket-500" />
           <span>
             Payments are made through your UPI app. This app only records the payment after you
-            confirm it.
+            confirm it. Your bank or UPI app may apply transaction and daily limits.
           </span>
         </div>
       </form>

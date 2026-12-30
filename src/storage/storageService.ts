@@ -119,7 +119,9 @@ function sanitizeSettings(item: unknown): Settings {
   if (!isRecord(item)) return { ...DEFAULT_SETTINGS };
   return {
     defaultUpiId:
-      typeof item.defaultUpiId === 'string' ? item.defaultUpiId.trim() : DEFAULT_SETTINGS.defaultUpiId,
+      typeof item.defaultUpiId === 'string' && item.defaultUpiId.trim().toLowerCase() !== 'merchant@upi'
+        ? item.defaultUpiId.trim()
+        : DEFAULT_SETTINGS.defaultUpiId,
     defaultPayeeName:
       typeof item.defaultPayeeName === 'string'
         ? item.defaultPayeeName.trim()

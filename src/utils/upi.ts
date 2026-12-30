@@ -8,6 +8,11 @@ export function isValidUpiId(upiId: string): boolean {
   return UPI_ID_REGEX.test(trimmed);
 }
 
+/** The example shipped by earlier versions is not a configured recipient. */
+export function isConfiguredUpiId(upiId: string): boolean {
+  return isValidUpiId(upiId) && upiId.trim().toLowerCase() !== 'merchant@upi';
+}
+
 export interface UpiPaymentParams {
   payeeUpiId: string;
   payeeName: string;

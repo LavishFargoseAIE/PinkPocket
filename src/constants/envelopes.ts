@@ -134,7 +134,7 @@ export const SUGGESTED_ENVELOPES: SuggestedEnvelope[] = [
 ];
 
 export const DEFAULT_SETTINGS: Settings = {
-  defaultUpiId: 'merchant@upi',
+  defaultUpiId: '',
   defaultPayeeName: 'Merchant',
   carryOver: false,
   theme: 'system',

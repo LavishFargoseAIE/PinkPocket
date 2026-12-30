@@ -12,7 +12,7 @@ import {
   Transaction,
 } from '../types';
 import { calculateDashboardSummary, calculateEnvelopeMetrics } from '../utils/budget';
-import { getWeekId } from '../utils/dates';
+import { getLocalDayKey, getWeekId } from '../utils/dates';
 import { createId } from '../utils/id';
 import { buildUpiUrl } from '../utils/upi';
 
@@ -48,6 +48,8 @@ export function useAppStore() {
 
   // Track a live clock snapshot so midnight / new-week boundaries update gracefully
   const [now, setNow] = useState<Date>(() => new Date());
+  const dayKeyRef = useRef<string>(getLocalDayKey(now));
+  const didMountSaveRef = useRef(false);
   const appLeftForUpiRef = useRef(false);
   const fallbackTimerRef = useRef<number | null>(null);
 
@@ -78,8 +80,12 @@ export function useAppStore() {
     }
   }, [initialLoad.recoveredFromCorruption, initialLoad.storageAvailable, pushToast, storageWarningShown]);
 
-  // Persist every state change cleanly through storageService
+  // Persist state changes cleanly (skipping redundant initial mount write)
   useEffect(() => {
+    if (!didMountSaveRef.current) {
+      didMountSaveRef.current = true;
+      return;
+    }
     storageService.save(state);
   }, [state]);
 
@@ -105,11 +111,15 @@ export function useAppStore() {
     }
   }, [state.settings.theme]);
 
-  // Refresh current date when tab regains focus & detect week rollover
+  // Refresh current date only when the local day actually changes & detect week rollover
   useEffect(() => {
-    const handleResume = () => {
+    const syncClockIfNeeded = () => {
       const freshNow = new Date();
-      setNow(freshNow);
+      const freshDayKey = getLocalDayKey(freshNow);
+      if (freshDayKey !== dayKeyRef.current) {
+        dayKeyRef.current = freshDayKey;
+        setNow(freshNow);
+      }
 
       const currentWeekId = getWeekId(freshNow, state.settings.weekStartsOnMonday);
       if (
@@ -126,6 +136,10 @@ export function useAppStore() {
           'success'
         );
       }
+    };
+
+    const handleResume = () => {
+      syncClockIfNeeded();
 
       if (state.pendingPayment && appLeftForUpiRef.current) {
         appLeftForUpiRef.current = false;
@@ -155,7 +169,7 @@ export function useAppStore() {
       }
     };
 
-    const interval = window.setInterval(() => setNow(new Date()), 60_000);
+    const interval = window.setInterval(syncClockIfNeeded, 60_000);
     document.addEventListener('visibilitychange', handleVisibility);
     window.addEventListener('focus', handleResume);
     window.addEventListener('blur', handleBlur);

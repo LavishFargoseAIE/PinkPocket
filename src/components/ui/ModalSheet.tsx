@@ -52,7 +52,7 @@ export function ModalSheet({
     >
       {/* Backdrop */}
       <div
-        className="animate-fade-in fixed inset-0 bg-black/45 backdrop-blur-[2px]"
+        className="animate-fade-in fixed inset-0 bg-black/45"
         onClick={preventBackdropClose ? undefined : onClose}
         aria-hidden="true"
       />

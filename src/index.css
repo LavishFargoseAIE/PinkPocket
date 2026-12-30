@@ -25,9 +25,9 @@
   --text-primary: #1a1518;
   --text-secondary: #685e64;
   --text-muted: #93888f;
-  --shadow-card: 0 1px 2px rgba(26, 21, 24, 0.04), 0 8px 24px -10px rgba(26, 21, 24, 0.08);
-  --shadow-card-hover: 0 4px 12px rgba(26, 21, 24, 0.06), 0 14px 30px -12px rgba(26, 21, 24, 0.12);
-  --shadow-sheet: 0 -10px 40px rgba(26, 21, 24, 0.14);
+  --shadow-card: 0 1px 2px rgba(26, 21, 24, 0.04), 0 4px 12px -4px rgba(26, 21, 24, 0.07);
+  --shadow-card-hover: 0 2px 6px rgba(26, 21, 24, 0.05), 0 8px 18px -6px rgba(26, 21, 24, 0.1);
+  --shadow-sheet: 0 -8px 28px rgba(26, 21, 24, 0.14);
   color-scheme: light;
 }
 
@@ -40,9 +40,9 @@
   --text-primary: #f7f3f5;
   --text-secondary: #b0a6ad;
   --text-muted: #7f757c;
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 28px -12px rgba(0, 0, 0, 0.55);
-  --shadow-card-hover: 0 6px 18px rgba(0, 0, 0, 0.4), 0 16px 34px -12px rgba(0, 0, 0, 0.65);
-  --shadow-sheet: 0 -12px 44px rgba(0, 0, 0, 0.6);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25), 0 4px 14px -4px rgba(0, 0, 0, 0.42);
+  --shadow-card-hover: 0 3px 10px rgba(0, 0, 0, 0.35), 0 10px 22px -6px rgba(0, 0, 0, 0.5);
+  --shadow-sheet: 0 -8px 28px rgba(0, 0, 0, 0.52);
   color-scheme: dark;
 }
 
@@ -56,7 +56,7 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    overflow-x: hidden;
+    overflow-x: clip;
     overscroll-behavior-y: none;
   }
 
@@ -66,6 +66,8 @@
   select,
   textarea {
     font: inherit;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
   }
 
   button:not(:disabled) {
@@ -98,28 +100,31 @@
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-card);
+  contain: layout paint;
 }
 
 .surface-card-interactive {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-card);
-  transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    box-shadow 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    border-color 200ms ease;
+  contain: layout paint;
+  transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-color 140ms ease;
 }
 
-.surface-card-interactive:hover {
-  box-shadow: var(--shadow-card-hover);
-  border-color: var(--border-strong);
-  transform: translateY(-2px);
+@media (hover: hover) {
+  .surface-card-interactive:hover {
+    box-shadow: var(--shadow-card-hover);
+    border-color: var(--border-strong);
+    transform: translateY(-1px);
+  }
 }
 
 .surface-card-interactive:active {
-  transform: scale(0.985);
+  transform: scale(0.988);
 }
 
-/* Physical envelope flap subtle diagonal crease */
+/* Physical envelope flap subtle crease (pure background-image — zero clip-path cost) */
 .envelope-flap {
   position: relative;
   overflow: hidden;
@@ -129,23 +134,19 @@
   content: "";
   position: absolute;
   inset: 0 0 auto 0;
-  height: 44px;
+  height: 36px;
   pointer-events: none;
-  background: linear-gradient(
-    to bottom,
-    rgba(255, 255, 255, 0.45),
-    rgba(255, 255, 255, 0)
-  );
-  clip-path: polygon(0 0, 100% 0, 50% 72%);
-  opacity: 0.65;
+  background-image: linear-gradient(166deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 58%),
+    linear-gradient(194deg, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 58%);
+  background-size: 50% 100%, 50% 100%;
+  background-position: left top, right top;
+  background-repeat: no-repeat;
+  opacity: 0.7;
 }
 
 .dark .envelope-flap::before {
-  background: linear-gradient(
-    to bottom,
-    rgba(255, 255, 255, 0.07),
-    rgba(255, 255, 255, 0)
-  );
+  background-image: linear-gradient(166deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0) 58%),
+    linear-gradient(194deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0) 58%);
   opacity: 0.9;
 }
 
@@ -264,31 +265,32 @@ input[type="number"] {
 }
 
 .animate-envelope-in {
-  animation: envelopeIn 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: fadeIn 140ms ease-out both;
 }
 
 .animate-check-pop {
-  animation: checkPop 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: checkPop 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-check-stroke {
   stroke-dasharray: 32;
-  animation: checkStroke 420ms 120ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: checkStroke 340ms 90ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-toast-in {
-  animation: toastIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: toastIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (min-width: 768px) {
   .sheet-dialog {
-    animation: scaleIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: scaleIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 }
 
 @media (max-width: 767px) {
   .sheet-dialog {
-    animation: sheetSlideUp 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    will-change: transform;
+    animation: sheetSlideUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 }
 

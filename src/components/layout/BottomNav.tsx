@@ -24,7 +24,7 @@ export function BottomNav({ activeTab, onChangeTab }: BottomNavProps) {
   return (
     <nav
       aria-label="Primary navigation"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/92 backdrop-blur-xl md:hidden pb-safe"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] pb-safe md:hidden"
     >
       <div className="mx-auto grid max-w-md grid-cols-4 px-2 pt-1.5">
         {NAV_ITEMS.map((item) => {
@@ -62,7 +62,7 @@ export function BottomNav({ activeTab, onChangeTab }: BottomNavProps) {
 
 export function DesktopSidebar({ activeTab, onChangeTab, onQuickCreate }: BottomNavProps) {
   return (
-    <aside className="hidden md:flex md:w-[252px] md:shrink-0 md:flex-col md:justify-between md:border-r md:border-[var(--border-subtle)] md:bg-[var(--bg-surface)]/70 md:px-4 md:py-6 md:backdrop-blur-md">
+    <aside className="hidden md:flex md:w-[252px] md:shrink-0 md:flex-col md:justify-between md:border-r md:border-[var(--border-subtle)] md:bg-[var(--bg-surface)] md:px-4 md:py-6">
       <div>
         {/* Brand mark */}
         <div className="mb-7 flex items-center gap-3 px-2">

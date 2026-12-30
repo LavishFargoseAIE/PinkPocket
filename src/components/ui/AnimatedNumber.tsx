@@ -1,4 +1,4 @@
-import { useCountUp } from '../../hooks/useCountUp';
+import { memo } from 'react';
 import { formatINR } from '../../utils/currency';
 
 interface AnimatedNumberProps {
@@ -8,17 +8,16 @@ interface AnimatedNumberProps {
   prefix?: string;
 }
 
-export function AnimatedNumber({
+export const AnimatedNumber = memo(function AnimatedNumber({
   value,
   className = '',
   showDecimals = false,
   prefix = '',
 }: AnimatedNumberProps) {
-  const animated = useCountUp(value);
   return (
     <span className={`tabular-nums ${className}`}>
       {prefix}
-      {formatINR(animated, showDecimals)}
+      {formatINR(value, showDecimals)}
     </span>
   );
-}
+});

@@ -46,7 +46,10 @@ export function SpendSheet({
     setShowUpiEditor(false);
     setUpiError('');
 
-    const t = window.setTimeout(() => inputRef.current?.focus(), 140);
+    const isFinePointer =
+      typeof window !== 'undefined' && window.matchMedia?.('(pointer: fine)').matches;
+    if (!isFinePointer) return;
+    const t = window.setTimeout(() => inputRef.current?.focus(), 200);
     return () => window.clearTimeout(t);
   }, [open, settings.defaultUpiId, settings.defaultPayeeName]);
 

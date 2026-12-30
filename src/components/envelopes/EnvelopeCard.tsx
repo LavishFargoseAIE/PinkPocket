@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { AlertCircle, AlertTriangle, Clock3, Wallet } from 'lucide-react';
 import { ENVELOPE_TONES, inferToneForIcon } from '../../constants/envelopes';
 import { EnvelopeMetrics } from '../../types';
@@ -11,7 +12,7 @@ interface EnvelopeCardProps {
   index?: number;
 }
 
-export function EnvelopeCard({ metrics, onOpen, index = 0 }: EnvelopeCardProps) {
+export const EnvelopeCard = memo(function EnvelopeCard({ metrics, onOpen }: EnvelopeCardProps) {
   const {
     envelope,
     effectiveBudget,
@@ -53,8 +54,7 @@ export function EnvelopeCard({ metrics, onOpen, index = 0 }: EnvelopeCardProps) 
     <button
       type="button"
       onClick={() => onOpen(envelope.id)}
-      style={{ animationDelay: `${Math.min(index * 45, 240)}ms` }}
-      className={`animate-envelope-in envelope-flap surface-card-interactive group flex w-full flex-col rounded-[24px] bg-gradient-to-b p-4 text-left sm:p-5 ${
+      className={`envelope-flap surface-card-interactive group flex w-full flex-col rounded-[24px] bg-gradient-to-b p-4 text-left sm:p-5 ${
         isEmpty
           ? 'from-neutral-100 via-white to-white opacity-85 dark:from-neutral-900 dark:via-[#1b181e] dark:to-[#1b181e]'
           : tone.cardBg
@@ -112,4 +112,4 @@ export function EnvelopeCard({ metrics, onOpen, index = 0 }: EnvelopeCardProps) 
       </div>
     </button>
   );
-}
+});

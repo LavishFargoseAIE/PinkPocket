@@ -36,8 +36,8 @@ export function ProgressBar({
       aria-label={label}
     >
       <div
-        className={`h-full rounded-full transition-[width,background-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${fillClass}`}
-        style={{ width: `${clamped}%` }}
+        className={`h-full w-full origin-left rounded-full transition-[transform,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${fillClass}`}
+        style={{ transform: `scaleX(${clamped / 100})` }}
       />
     </div>
   );

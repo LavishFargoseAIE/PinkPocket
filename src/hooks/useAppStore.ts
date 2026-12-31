@@ -3,6 +3,7 @@ import { createDemoData, inferToneForIcon } from '../constants/envelopes';
 import { createInitialState, storageService } from '../storage/storageService';
 import {
   AppStateData,
+  DirectUpiApp,
   Envelope,
   EnvelopeMetrics,
   EnvelopeTone,
@@ -19,6 +20,7 @@ import {
 import { getLocalDayKey, getWeekId } from '../utils/dates';
 import { createId } from '../utils/id';
 import { buildUpiUrl } from '../utils/upi';
+import { openDirectUpiApp } from '../utils/directUpi';
 
 export interface CreateEnvelopeInput {
   name: string;
@@ -383,6 +385,37 @@ export function useAppStore() {
     [state.settings.defaultUpiId, state.settings.defaultPayeeName]
   );
 
+  const startDirectPayment = useCallback(
+    ({ envelope, amount, note, app }: Pick<StartPaymentInput, 'envelope' | 'amount' | 'note'> & { app: DirectUpiApp }) => {
+      if (fallbackTimerRef.current !== null) {
+        window.clearTimeout(fallbackTimerRef.current);
+        fallbackTimerRef.current = null;
+      }
+      const next = {
+        ...state,
+        pendingPayment: {
+          id: createId('pay'),
+          envelopeId: envelope.id,
+          envelopeName: envelope.name,
+          envelopeIcon: envelope.icon,
+          amount: Math.round(amount * 100) / 100,
+          note: note?.trim() || undefined,
+          createdAt: new Date().toISOString(),
+          launched: false,
+          method: 'manual' as const,
+          directApp: app,
+        },
+      };
+      // Save before leaving the browser so confirmation survives a reload.
+      storageService.save(next);
+      setState(next);
+      setLastCompletedTx(null);
+      setShowConfirmPayment(true);
+      openDirectUpiApp(app);
+    },
+    [state]
+  );
+
   const recordPaymentDirectly = useCallback(
     ({ envelope, amount, note }: Pick<StartPaymentInput, 'envelope' | 'amount' | 'note'>) => {
       const tx: Transaction = {
@@ -476,7 +509,7 @@ export function useAppStore() {
     }));
     setLastCompletedTx(null);
     setShowConfirmPayment(false);
-    pushToast('Payment cancelled. Nothing was deducted.');
+    pushToast('Payment record cancelled. Your envelope balance is unchanged.');
   }, [pushToast]);
 
   const closeConfirmPaymentSheet = useCallback(() => {
@@ -588,6 +621,7 @@ export function useAppStore() {
     updateEnvelope,
     deleteEnvelope,
     launchUpiPayment,
+    startDirectPayment,
     recordPaymentDirectly,
     confirmPendingPayment,
     cancelPendingPayment,

@@ -1,6 +1,7 @@
 import { AlertCircle, Check, ExternalLink, ShieldAlert } from 'lucide-react';
 import { PendingPayment, Transaction } from '../../types';
 import { formatINR } from '../../utils/currency';
+import { canOpenDirectUpiApp, DIRECT_UPI_APPS, openDirectUpiApp } from '../../utils/directUpi';
 import { ModalSheet } from '../ui/ModalSheet';
 
 interface PaymentConfirmSheetProps {
@@ -98,6 +99,20 @@ export function PaymentConfirmSheet({
       maxWidthClass="md:max-w-[420px]"
     >
       <div className="space-y-4">
+        {pendingPayment.method === 'manual' && pendingPayment.directApp && (
+          <div className="space-y-2 text-sm text-[var(--text-secondary)]">
+            <p>Scan the merchant QR in {DIRECT_UPI_APPS[pendingPayment.directApp].label}, pay the amount below, then return here to confirm.</p>
+            {canOpenDirectUpiApp() && (
+              <button
+                type="button"
+                onClick={() => openDirectUpiApp(pendingPayment.directApp!)}
+                className="font-semibold text-pocket-600 dark:text-pocket-400"
+              >
+                Open {DIRECT_UPI_APPS[pendingPayment.directApp].label}
+              </button>
+            )}
+          </div>
+        )}
         {pendingPayment.fallbackNeeded && (
           <div className="flex items-start gap-2.5 rounded-2xl bg-amber-50 px-4 py-3 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
             <AlertCircle className="mt-0.5 h-4.5 w-4.5 shrink-0" />

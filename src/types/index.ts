@@ -54,7 +54,10 @@ export interface PendingPayment {
   launched: boolean;
   method: 'upi' | 'manual';
   fallbackNeeded?: boolean;
+  directApp?: DirectUpiApp;
 }
+
+export type DirectUpiApp = 'google-pay' | 'phonepe' | 'paytm';
 
 export type SpendStatus = 'healthy' | 'warning' | 'critical' | 'empty';
 

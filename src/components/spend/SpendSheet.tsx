@@ -8,8 +8,9 @@ import {
   QrCode,
   ShieldCheck,
 } from 'lucide-react';
-import { EnvelopeMetrics, Settings } from '../../types';
+import { DirectUpiApp, EnvelopeMetrics, Settings } from '../../types';
 import { formatINR, parseAmountInput } from '../../utils/currency';
+import { DIRECT_UPI_APPS } from '../../utils/directUpi';
 import { buildQrUpiUrl, isConfiguredUpiId, ParsedUpiQr } from '../../utils/upi';
 import { ModalSheet } from '../ui/ModalSheet';
 
@@ -20,6 +21,7 @@ interface SpendSheetProps {
   scannedQr?: { data: ParsedUpiQr; id: number } | null;
   onClose: () => void;
   onOpenScanner: () => void;
+  onDirectUpi: (payload: { amount: number; note?: string; app: DirectUpiApp }) => void;
   onLaunchUpi: (payload: {
     amount: number;
     note?: string;
@@ -38,11 +40,14 @@ export function SpendSheet({
   scannedQr,
   onClose,
   onOpenScanner,
+  onDirectUpi,
   onLaunchUpi,
   onRecordManual,
   onSaveDefaultUpi,
 }: SpendSheetProps) {
   const [amountText, setAmountText] = useState('');
+  const [paymentMode, setPaymentMode] = useState<'scan' | 'link'>('scan');
+  const [directApp, setDirectApp] = useState<DirectUpiApp>('google-pay');
   const [note, setNote] = useState('');
   const [upiId, setUpiId] = useState(settings.defaultUpiId);
   const [payeeName, setPayeeName] = useState(settings.defaultPayeeName);
@@ -68,6 +73,7 @@ export function SpendSheet({
       activeEnvelopeIdRef.current = currentEnvelopeId;
       lastAppliedScanIdRef.current = null;
       setAmountText('');
+      setPaymentMode('scan');
       setNote('');
       setUpiId(settings.defaultUpiId);
       setPayeeName(settings.defaultPayeeName);
@@ -95,6 +101,7 @@ export function SpendSheet({
     setUpiId(data.upiId);
     setPayeeName(data.payeeName);
     setIsFromQr(true);
+    setPaymentMode('link');
     setQrPayment(data);
     setUpiError('');
     setShowUpiEditor(false);
@@ -115,13 +122,18 @@ export function SpendSheet({
   const isInvalidAmount = hasInput && (!Number.isFinite(parsedAmount) || parsedAmount <= 0);
   const isOverBudget = Number.isFinite(parsedAmount) && parsedAmount > remaining;
   const canProceedAmount = Number.isFinite(parsedAmount) && parsedAmount > 0 && !isOverBudget;
-  const fixedQrAmount = qrPayment?.amount !== undefined;
+  const fixedQrAmount = paymentMode === 'link' && qrPayment?.amount !== undefined;
 
   const quickChips = [100, 250, 500].filter((n) => n < remaining);
 
   const handlePayUpi = (e: React.FormEvent) => {
     e.preventDefault();
     if (!canProceedAmount) return;
+    if (paymentMode === 'scan') {
+      onDirectUpi({ amount: parsedAmount, note: note.trim() || undefined, app: directApp });
+      onClose();
+      return;
+    }
 
     const cleanUpi = upiId.trim();
     if (!cleanUpi) {
@@ -287,7 +299,36 @@ export function SpendSheet({
           />
         </div>
 
+        <div className="flex gap-1 rounded-2xl bg-[var(--bg-surface-muted)] p-1">
+          {(['scan', 'link'] as const).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              aria-pressed={paymentMode === mode}
+              onClick={() => { setPaymentMode(mode); setUpiError(''); }}
+              className={`flex-1 rounded-xl px-2 py-2 text-xs font-bold ${paymentMode === mode ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs' : 'text-[var(--text-secondary)]'}`}
+            >
+              {mode === 'scan' ? 'Scan in UPI app' : 'UPI link'}
+            </button>
+          ))}
+        </div>
+
+        {paymentMode === 'scan' && (
+          <div className="space-y-2">
+            <label htmlFor="direct-upi-app" className="block text-xs font-bold text-[var(--text-secondary)]">UPI app</label>
+            <select
+              id="direct-upi-app"
+              value={directApp}
+              onChange={(e) => setDirectApp(e.target.value as DirectUpiApp)}
+              className="h-11 w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-sm font-semibold text-[var(--text-primary)]"
+            >
+              {Object.entries(DIRECT_UPI_APPS).map(([key, app]) => <option key={key} value={key}>{app.label}</option>)}
+            </select>
+          </div>
+        )}
+
         {/* Configurable UPI Recipient Row + Scan QR */}
+        {paymentMode === 'link' && (
         <div
           className={`rounded-2xl border ${
             isFromQr
@@ -402,6 +443,7 @@ export function SpendSheet({
             </div>
           )}
         </div>
+        )}
 
         {upiError && (
           <p className="text-xs font-semibold text-rose-600 dark:text-rose-400" role="alert">
@@ -421,7 +463,9 @@ export function SpendSheet({
             }`}
           >
             <span>
-              {canProceedAmount ? `Pay ${formatINR(parsedAmount, true)} with UPI` : 'Pay with UPI'}
+              {paymentMode === 'scan'
+                ? `Open ${DIRECT_UPI_APPS[directApp].label}`
+                : canProceedAmount ? `Pay ${formatINR(parsedAmount, true)} with UPI` : 'Pay with UPI'}
             </span>
             <ExternalLink className="h-4 w-4" />
           </button>

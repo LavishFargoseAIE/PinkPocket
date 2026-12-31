@@ -162,6 +162,8 @@ function sanitizePendingPayment(item: unknown): PendingPayment | null {
     launched: Boolean(item.launched),
     method: item.method === 'manual' ? 'manual' : 'upi',
     fallbackNeeded: Boolean(item.fallbackNeeded),
+    directApp: item.directApp === 'google-pay' || item.directApp === 'phonepe' || item.directApp === 'paytm'
+      ? item.directApp : undefined,
   };
 }
 
